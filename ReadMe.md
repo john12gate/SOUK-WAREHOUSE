@@ -1,61 +1,58 @@
-docker run -d \
-  --name inventorydb \
-  -e POSTGRES_PASSWORD=admin \
-  -p 5432:5432 \
-  timescale/timescaledb-ha:pg16 \
-  -c shared_preload_libraries=timescaledb,postgis
+Start the Stack
+
+From the repo root:
+
+docker compose up -d --build
 
 
-psql -U postgres -d postgres -f /database/build_all.sql
+What you’ll get:
+
+DB on localhost:5436 (inside network it’s db:5432)
+
+API on http://localhost:8000 (entrypoint: node src/app.js)
+
+Frontend on http://localhost:5173 (Vite preview)
+
+pgAdmin on http://localhost:8081
 
 
+Open the Apps
 
-⚡ Estimated Scale (after run)
-Table	Approx Rows
-core.suppliers	50
-core.warehouses	50
-core.products	10,000
-core.product_stock_levels	~500,000
-core.purchase_orders	100,000
-core.order_items	250,000
-core.stock_movements	200,000
-core.goods_shipments	10,000
-core.shipment_tracking_points	120,000
-ops.alerts	5,000
-analytics.daily_inventory_snapshot	50,000+
+Frontend: http://localhost:5173
 
+(Calls API at http://localhost:8000/api/v1 via VITE_API_BASE_URL env.)
 
-psql -U postgres -d inventorydb -f 05_seed_data_massive.sql
+API health:
 
+Try GET http://localhost:8000/api/v1/health (or /health if your code exposes that path)
 
-SET synchronous_commit TO OFF;
-SET maintenance_work_mem TO '256MB';
+pgAdmin: http://localhost:8081
 
-For performance visualization, connect Metabase/Grafana after seeding.
+Login: admin@local.com / admin
 
+Add Server → Host: db, Port: 5432, User: postgres, Pass: postgres (unless changed)
 
+6) Common Commands
 
+See logs
+
+docker compose logs -f db
+docker compose logs -f app
+docker compose logs -f web
+docker compose logs -f pgadmin
 
 
+Restart a service
 
-/db
- ├── 01_core_schema.sql           -- Users, roles, suppliers, warehouses, products, stock
- ├── 02_ops_schema.sql            -- Alerts, audit log, notifications, system jobs
- ├── 03_analytics_schema.sql      -- Snapshots, materialized views, supplier KPIs
- ├── 04_functions_triggers.sql    -- All triggers, functions, and business logic
- ├── 05_seed_data_massive.sql     -- Massive data generator (for demo/test load)
- └── 06_business_logic.sql        -- 🚀 Enterprise automation: auto_reorder, capacity mgmt, utilization updates
+docker compose restart app
 
 
+Stop (keep data)
+
+docker compose down
 
 
+Reset everything (⚠️ deletes DB volume & re-runs init SQL)
 
-
-
-
-psql -U postgres -d inventorydb -f 01_core_schema.sql
-psql -U postgres -d inventorydb -f 02_ops_schema.sql
-psql -U postgres -d inventorydb -f 03_analytics_schema.sql
-psql -U postgres -d inventorydb -f 04_functions_triggers.sql
-psql -U postgres -d inventorydb -f 06_business_logic.sql
-psql -U postgres -d inventorydb -f 05_seed_data_massive.sql
+docker compose down -v
+docker compose up -d --build

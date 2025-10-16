@@ -1,0 +1,144 @@
+# version: "3.9"
+
+# services:
+#   db:
+#     build:
+#       context: .
+#       dockerfile: Dockerfile.db
+#     container_name: ims-db
+#     environment:
+#       POSTGRES_USER: ${DB_USER:-postgres}
+#       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+#       POSTGRES_DB: ${DB_NAME:-inventory}
+#       TZ: UTC
+#     ports:
+#       - "${DB_PORT:-5436}:5432"
+#     healthcheck:
+#       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-inventory}"]
+#       interval: 5s
+#       timeout: 3s
+#       retries: 30
+#     volumes:
+#       - db_data:/var/lib/postgresql/data
+#       - ./db/init:/docker-entrypoint-initdb.d:ro
+
+#   app:
+#     build:
+#       context: ./inventory-backend 
+#       dockerfile: ./Dockerfile
+#     container_name: ims-api
+#     depends_on:
+#       db:
+#         condition: service_healthy
+#     environment:
+#       NODE_ENV: ${NODE_ENV:-production}
+#       PORT: ${PORT:-8000}
+#       # IMPORTANT: your backend reads process.env.DATABASE_URL in src/config/db.js
+#       DATABASE_URL: ${DATABASE_URL:-postgres://postgres:postgres@db:5432/inventory}
+#       LOG_LEVEL: ${LOG_LEVEL:-info}
+#       DB_SSL: "false"
+#     ports:
+#       - "${PORT:-8000}:8000"
+#     command: ["node", "src/app.js"]
+#     restart: unless-stopped
+
+#   # Optional admin UI
+#   pgadmin:
+#     image: dpage/pgadmin4:8.10
+#     container_name: ims-pgadmin
+#     depends_on:
+#       db:
+#         condition: service_healthy
+#     environment:
+#       PGADMIN_DEFAULT_EMAIL: admin@local.com
+#       PGADMIN_DEFAULT_PASSWORD: admin
+#     ports:
+#       - "8081:80"
+
+# volumes:
+#   db_data:
+
+version: "3.9"
+
+services:
+  db:
+    build:
+      context: .
+      dockerfile: Dockerfile.db
+    container_name: ims-db
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-inventory}
+      TZ: UTC
+    ports:
+      - "${DB_PORT:-5436}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-inventory}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+
+  app:
+    build:
+      context: ./inventory-backend
+      dockerfile: ./Dockerfile
+    container_name: ims-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: ${PORT:-8000}
+      # IMPORTANT: your backend reads process.env.DATABASE_URL in src/config/db.js
+      DATABASE_URL: ${DATABASE_URL:-postgres://postgres:postgres@db:5432/inventory}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_SSL: "false"
+      # Optional CORS allow-list (comma-separated)
+      # CORS_ORIGINS: http://localhost:5173,http://localhost:3000,http://localhost:8081
+      # CORS_CREDENTIALS: "true"
+    ports:
+      - "${PORT:-8000}:8000"
+    command: ["node", "src/app.js"]
+    restart: unless-stopped
+
+  # NEW: Frontend (Vite preview)
+  web:
+    image: node:20-alpine
+    container_name: ims-web
+    working_dir: /app
+    depends_on:
+      app:
+        condition: service_started
+    environment:
+      # This is what your React app will call
+      VITE_API_BASE_URL: http://localhost:${PORT:-8000}/api/v1
+    volumes:
+      - ./inventory-frontend:/app:rw
+    ports:
+      - "5173:5173"
+    command: >
+      sh -c "
+      npm ci &&
+      npm run preview -- --host --port 5173
+      "
+    restart: unless-stopped
+
+  # Optional admin UI
+  pgadmin:
+    image: dpage/pgadmin4:8.10
+    container_name: ims-pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@local.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "8081:80"
+
+volumes:
+  db_data:

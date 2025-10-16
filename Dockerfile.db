@@ -1,0 +1,26 @@
+# # TimescaleDB + PostgreSQL 15, then add PostGIS
+# FROM timescale/timescaledb:2.14.2-pg15
+
+# USER root
+# RUN apt-get update && \
+#     apt-get install -y --no-install-recommends \
+#       postgresql-15-postgis-3 \
+#       postgresql-15-postgis-3-scripts && \
+#     rm -rf /var/lib/apt/lists/*
+# USER postgres
+
+# EXPOSE 5432
+
+
+# Debian-based TimescaleDB for PostgreSQL 15 (apt-get available)
+FROM timescale/timescaledb-ha:pg15
+
+USER root
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      postgresql-15-postgis-3 \
+      postgresql-15-postgis-3-scripts && \
+    rm -rf /var/lib/apt/lists/*
+USER postgres
+
+EXPOSE 5432
